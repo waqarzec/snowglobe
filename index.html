@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snow Globe Music Box</title>
+<meta name="description" content="Punch your own tune, wind the crank and watch a tiny snowy village light up inside a musical snow globe, with your own live weather.">
+<meta name="theme-color" content="#120806">
+<link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="./assets/favicon-48.png">
+<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
+<link rel="preload" as="image" href="./assets/logo.webp">
+<!-- share preview (LinkedIn, WhatsApp, X...): full https addresses of the live site -->
+<link rel="canonical" href="https://waqarzec.github.io/snowglobe/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://waqarzec.github.io/snowglobe/">
+<meta property="og:title" content="Snow Globe Music Box">
+<meta property="og:description" content="Punch your own tune and watch a tiny snowy village light up inside a musical snow globe.">
+<meta property="og:image" content="https://waqarzec.github.io/snowglobe/assets/share.jpg">
+<meta name="twitter:image" content="https://waqarzec.github.io/snowglobe/assets/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; }
+  /* loading screen (owner 2026-12-01): the plaque on dark velvet, a brass ring filling round a turning crank,
+     slow snow. When it's done the plaque glides to its place top-left while the scene fades in. */
+  #loading {
+    position: fixed; inset: 0; z-index: 6; overflow: hidden; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: clamp(18px, 4vmin, 34px);
+    background: radial-gradient(ellipse 85% 60% at 50% 72%, #4a0c10 0%, #22060a 45%, #090405 75%, #050304 100%);
+    color: #e9d2a6; font: 15px/1.4 Georgia, 'Times New Roman', serif; letter-spacing: 0.06em;
+    transition: opacity 0.9s ease;
+  }
+  #loading.done { opacity: 0; pointer-events: none; }
+  /* (owner 2026-12-01: when it followed the pointer its oval showed as a "blob" - it stays still now, softer) */
+  #loading .glow { position: absolute; width: min(110vw, 900px); aspect-ratio: 2.4 / 1; left: 50%; top: 50%;
+    transform: translate(-50%, -72%); background: radial-gradient(closest-side, rgba(255,196,110,.2), rgba(255,180,95,.08) 45%, rgba(255,170,80,0) 100%);
+    animation: ldBreath 3.2s ease-in-out infinite; pointer-events: none; }
+  #loading .logo { position: relative; display: block; width: min(78vw, 560px); height: auto; filter: drop-shadow(0 10px 24px rgba(0,0,0,.6));
+    opacity: 0; transform: translateY(8px) scale(.98); animation: ldIn 1s ease .1s forwards; }
+  #loading .dial { position: relative; width: clamp(64px, 11vmin, 92px); aspect-ratio: 1; opacity: 0; animation: ldIn .8s ease .4s forwards; }
+  #loading .dial svg { width: 100%; height: 100%; overflow: visible; }
+  /* interactive (owner 2026-12-01): the plaque tilts toward the pointer with a sheen, the glow follows it, a
+     glitter trail, a burst on tap, and the little crank winds faster while the pointer moves */
+  #loading { perspective: 900px; cursor: default; touch-action: none; }
+  #loading .tilt { position: relative; transform-style: preserve-3d; transition: transform .25s ease-out; will-change: transform; }
+  #loading .tilt.bump { animation: ldBump .45s cubic-bezier(.3,1.8,.5,1); }
+  #loading .sheen { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; opacity: 0; transition: opacity .4s ease;
+    background: radial-gradient(circle at var(--mx, 50%) var(--my, 40%), rgba(255,244,210,.55), rgba(255,230,170,.12) 22%, transparent 42%);
+    -webkit-mask: url(./assets/logo.webp) center / 100% 100% no-repeat; mask: url(./assets/logo.webp) center / 100% 100% no-repeat; }
+  #loading.hover .sheen { opacity: 1; }
+  #loading .spk { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; pointer-events: none; border-radius: 50%;
+    background: radial-gradient(circle, #fff 0 30%, rgba(255,225,150,.9) 45%, transparent 70%);
+    box-shadow: 0 0 6px 1px rgba(255,210,130,.8); animation: ldSpk var(--t, .9s) ease-out forwards; }
+  #loading .spk.star { width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 0; box-shadow: none;
+    background: conic-gradient(from 45deg, transparent 0 20deg, #fff 22deg 23deg, transparent 25deg 110deg, #fff 112deg 113deg, transparent 115deg 200deg,
+      #fff 202deg 203deg, transparent 205deg 290deg, #fff 292deg 293deg, transparent 295deg);
+    -webkit-mask: radial-gradient(circle, #000 0 15%, transparent 60%); mask: radial-gradient(circle, #000 0 15%, transparent 60%); }
+  @keyframes ldSpk { from { opacity: 1; transform: translate(0, 0) scale(1); } to { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, 18px)) scale(.3); } }
+  @keyframes ldBump { 0% { scale: 1; } 40% { scale: 1.04; } 100% { scale: 1; } }
+  #loading .dial .fill { transition: stroke-dashoffset .25s linear; filter: drop-shadow(0 0 4px rgba(240,190,100,.7)); }
+  #loadingText { font-size: clamp(12px, 1.7vmin, 15px); color: #e9d2a6; opacity: .9; text-align: center; max-width: 80vw; min-height: 1.4em; }
+  #loading .flake { position: absolute; top: -10px; width: var(--s); height: var(--s); border-radius: 50%; background: #fff;
+    opacity: var(--o); filter: blur(var(--b)); animation: ldFall var(--d) linear infinite; animation-delay: var(--dl); }
+  @keyframes ldFall { to { transform: translate(var(--x), 110vh); } }
+  @keyframes ldTurn { to { transform: rotate(360deg); } }
+  @keyframes ldIn { to { opacity: 1; transform: none; } }
+  @keyframes ldBreath { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { #loading .flake, #loading .glow, #loading .dial .crank { animation: none; }
+    #loading .tilt { transition: none; } #loading .spk { display: none; } }
+  /* the plaque flying to its place */
+  .ldFly { position: fixed; z-index: 7; pointer-events: none; transform-origin: 0 0;
+    transition: transform .95s cubic-bezier(.6,.05,.25,1), opacity .4s ease; filter: drop-shadow(0 6px 14px rgba(0,0,0,.55)); }
+  #stats {
+    position: fixed; left: 8px; bottom: 8px; color: #8a7a66; font: 11px/1.3 monospace;
+    z-index: 1; pointer-events: none; display: none; white-space: pre;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="loading">
+  <div class="glow"></div>
+  <div class="tilt"><img class="logo" src="./assets/logo.webp" alt="Snow Globe Music Box"><div class="sheen"></div></div>
+  <div class="dial" aria-hidden="true"><svg viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(233,210,166,.18)" stroke-width="3"/>
+    <circle class="fill" cx="50" cy="50" r="44" fill="none" stroke="#e8c27a" stroke-width="3.2" stroke-linecap="round"
+      stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)"/>
+    <circle cx="50" cy="50" r="30" fill="rgba(20,10,8,.55)" stroke="rgba(184,137,63,.7)" stroke-width="1.5"/>
+    <g class="crank" fill="none" stroke="#e8c27a" stroke-width="3.2" stroke-linecap="round">
+      <circle cx="50" cy="50" r="5" fill="#b8893f" stroke="#e8c27a" stroke-width="1.5"/>
+      <path d="M50 50 L50 28 L66 28"/><circle cx="68" cy="28" r="4.2" fill="#7a3f22" stroke="#e8c27a" stroke-width="1.5"/></g>
+  </svg></div>
+  <div id="loadingText">Winding up…</div>
+</div>
+<script>
+  // the loading screen's own bits (before the 3D page starts): snow, and a progress ring that moves smoothly
+  (function () {
+    var box = document.getElementById('loading'), html = '';
+    for (var i = 0; i < 28; i++) {
+      var s = (1.5 + Math.random() * 3.5).toFixed(1);
+      html += '<i class="flake" style="left:' + (Math.random() * 100).toFixed(1) + '%;--s:' + s + 'px;--o:' + (0.25 + Math.random() * 0.55).toFixed(2) +
+        ';--b:' + (s > 3.5 ? 1 : 0) + 'px;--d:' + (7 + Math.random() * 9).toFixed(1) + 's;--dl:-' + (Math.random() * 16).toFixed(1) + 's;--x:' +
+        (Math.random() * 60 - 30).toFixed(0) + 'px"></i>';
+    }
+    box.insertAdjacentHTML('afterbegin', html);
+    var fill = box.querySelector('.fill'), txt = document.getElementById('loadingText'), want = 0, shown = 0, C = 276.5;
+    window.__load = function (p) { want = Math.max(want, Math.min(1, p)); };
+    // the little crank turns; moving the pointer winds it faster (it slows back down by itself)
+    var crank = box.querySelector('.dial .crank'), ang = 0, boost = 0, last = performance.now();
+    var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (function tick(now) {
+      now = now || performance.now();
+      var dt = Math.min(0.05, (now - last) / 1000); last = now;
+      shown += (want - shown) * 0.08 + (want > shown ? 0.0015 : 0);
+      if (shown > want) shown = want;
+      fill.setAttribute('stroke-dashoffset', (C * (1 - shown)).toFixed(1));
+      if (!window.__loadError) txt.textContent = shown < 0.995 ? 'Winding up… ' + Math.round(shown * 100) + '%' : 'Ready';
+      if (!reduce) { ang = (ang + dt * (150 + boost)) % 360; crank.setAttribute('transform', 'rotate(' + ang.toFixed(1) + ' 50 50)'); }
+      boost *= Math.exp(-dt * 2.5);
+      if (!box.classList.contains('done')) requestAnimationFrame(tick);
+    })();
+    // pointer / finger: tilt + sheen on the plaque, the glow follows, a glitter trail, a burst on tap
+    var tilt = box.querySelector('.tilt'), lastSpk = 0, lx = null, ly = null, alive = 0;
+    function spark(x, y, big, dx, dy) {
+      if (alive > 40) return;
+      var s = document.createElement('i');
+      s.className = 'spk' + (big || Math.random() < 0.25 ? ' star' : '');
+      s.style.left = x + 'px'; s.style.top = y + 'px';
+      s.style.setProperty('--dx', (dx != null ? dx : (Math.random() * 16 - 8)).toFixed(0) + 'px');
+      s.style.setProperty('--dy', (dy != null ? dy : (10 + Math.random() * 22)).toFixed(0) + 'px');
+      s.style.setProperty('--t', (0.6 + Math.random() * 0.6).toFixed(2) + 's');
+      box.appendChild(s); alive++;
+      setTimeout(function () { s.remove(); alive--; }, 1300);
+    }
+    function move(e) {
+      if (box.classList.contains('done') || reduce) return;
+      var W = innerWidth, H = innerHeight, x = e.clientX, y = e.clientY;
+      var nx = x / W - 0.5, ny = y / H - 0.5;
+      tilt.style.transform = 'rotateY(' + (nx * 16).toFixed(2) + 'deg) rotateX(' + (-ny * 12).toFixed(2) + 'deg)';
+      var r = tilt.getBoundingClientRect();
+      tilt.style.setProperty('--mx', ((x - r.left) / r.width * 100).toFixed(1) + '%');
+      tilt.style.setProperty('--my', ((y - r.top) / r.height * 100).toFixed(1) + '%');
+      box.classList.add('hover');
+      if (lx != null) boost = Math.min(900, boost + Math.hypot(x - lx, y - ly) * 1.5);
+      lx = x; ly = y;
+      var t = performance.now();
+      if (t - lastSpk > 45) { lastSpk = t; spark(x + Math.random() * 8 - 4, y + Math.random() * 8 - 4); }
+    }
+    box.addEventListener('pointermove', move);
+    box.addEventListener('pointerdown', function (e) {
+      move(e);
+      for (var i = 0; i < 14; i++) { var a = Math.random() * Math.PI * 2, d = 20 + Math.random() * 45;
+        spark(e.clientX, e.clientY, i < 4, Math.cos(a) * d, Math.sin(a) * d); }
+      tilt.classList.remove('bump'); void tilt.offsetWidth; tilt.classList.add('bump');
+      boost = Math.min(900, boost + 400);
+    });
+    box.addEventListener('pointerleave', function () { tilt.style.transform = ''; box.classList.remove('hover'); lx = null; });
+  })();
+</script>
+<div id="stats"></div>
+<script type="module" src="./main.js?v=211"></script>
+</body>
+</html>
